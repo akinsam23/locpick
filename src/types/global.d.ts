@@ -58,10 +58,20 @@ declare module 'react-resizable-panels' {
   export * from 'react-resizable-panels';
 }
 
-// Radix UI components
+// Radix UI components - Handle both versioned and unversioned imports
 declare module '@radix-ui/react-*' {
   const Component: React.FC<any>;
   export default Component;
+  
+  // Export all named exports
+  export * from '@radix-ui/react-*';
+}
+
+// Handle versioned imports for Radix UI
+declare module '@radix-ui/react-*/*' {
+  const Component: React.FC<any>;
+  export default Component;
+  export * from '@radix-ui/react-*/*';
 }
 
 // Class Variance Authority
