@@ -1,5 +1,13 @@
 import { projectId, publicAnonKey } from './supabase/info';
 
+type ApiResponse<T> = {
+  data?: T;
+  error?: {
+    message: string;
+    code?: string | number;
+  };
+};
+
 const API_BASE_URL = `https://${projectId}.supabase.co/functions/v1/make-server-abd19537`;
 
 export interface User {
@@ -31,11 +39,11 @@ export interface NewsItem {
 }
 
 // Helper function to make API calls
-async function apiCall(
+async function apiCall<T = any>(
   endpoint: string,
   options: RequestInit = {},
   token?: string
-): Promise<any> {
+): Promise<ApiResponse<T>> {
   const headers: HeadersInit = new Headers({
     'Content-Type': 'application/json',
     ...options.headers,
@@ -47,18 +55,31 @@ async function apiCall(
     headers.set('Authorization', `Bearer ${publicAnonKey}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
 
-  const data = await response.json();
+    const data = await response.json();
 
-  if (!response.ok) {
-    throw new Error(data.error || 'API request failed');
+    if (!response.ok) {
+      return {
+        error: {
+          message: data.message || 'An error occurred',
+          code: response.status,
+        },
+      };
+    }
+
+    return { data };
+  } catch (error) {
+    return {
+      error: {
+        message: error instanceof Error ? error.message : 'An unknown error occurred',
+      },
+    };
   }
-
-  return data;
 }
 
 // Authentication APIs
@@ -68,10 +89,18 @@ export async function signup(
   password: string,
   country: string
 ): Promise<{ user: User; verificationCode?: string; message: string }> {
-  const data = await apiCall('/signup', {
+  const { data, error } = await apiCall<{ user: User; verificationCode?: string; message: string }>('/signup', {
     method: 'POST',
     body: JSON.stringify({ name, email, password, country }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { 
     user: data.user, 
@@ -84,10 +113,18 @@ export async function verifyEmail(
   email: string,
   code: string
 ): Promise<{ success: boolean; message: string }> {
-  const data = await apiCall('/verify-email', {
+  const { data, error } = await apiCall<{ success: boolean; message: string }>('/verify-email', {
     method: 'POST',
     body: JSON.stringify({ email, code }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { success: data.success, message: data.message };
 }
@@ -97,10 +134,18 @@ export async function login(
   password: string,
   role?: 'user' | 'admin'
 ): Promise<{ user: User; accessToken: string }> {
-  const data = await apiCall('/login', {
+  const { data, error } = await apiCall<{ user: User; accessToken: string }>('/login', {
     method: 'POST',
     body: JSON.stringify({ email, password, role }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { user: data.user, accessToken: data.accessToken };
 }
@@ -111,10 +156,18 @@ export async function loginWithGoogle(
   email: string,
   country?: string
 ): Promise<{ user: User; accessToken: string }> {
-  const data = await apiCall('/login-google', {
+  const { data, error } = await apiCall<{ user: User; accessToken: string }>('/login/google', {
     method: 'POST',
     body: JSON.stringify({ idToken, name, email, country }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { user: data.user, accessToken: data.accessToken };
 }
@@ -126,10 +179,18 @@ export async function createAdmin(
   country: string,
   adminAccessCode: string
 ): Promise<{ admin: User & { adminLinkToken?: string }; adminAccessLink: string }> {
-  const data = await apiCall('/create-admin', {
+  const { data, error } = await apiCall<{ admin: User & { adminLinkToken?: string }; adminAccessLink: string }>('/admin/create', {
     method: 'POST',
     body: JSON.stringify({ name, email, password, country, adminAccessCode }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { admin: data.admin, adminAccessLink: data.adminAccessLink };
 }
@@ -138,10 +199,18 @@ export async function verifyAdminAccess(
   token: string,
   email: string
 ): Promise<{ valid: boolean }> {
-  const data = await apiCall('/verify-admin-access', {
+  const { data, error } = await apiCall<{ valid: boolean }>('/admin/verify-access', {
     method: 'POST',
     body: JSON.stringify({ token, email }),
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { valid: data.valid };
 }
@@ -152,15 +221,26 @@ export async function getNews(filters?: {
   location?: string;
   status?: string;
 }): Promise<{ news: NewsItem[] }> {
-  const params = new URLSearchParams();
-  if (filters?.country) params.append('country', filters.country);
-  if (filters?.location) params.append('location', filters.location);
-  if (filters?.status) params.append('status', filters.status);
+  const queryParams = new URLSearchParams();
 
-  const queryString = params.toString();
-  const endpoint = `/news${queryString ? `?${queryString}` : ''}`;
+  if (filters?.country) queryParams.append('country', filters.country);
+  if (filters?.location) queryParams.append('location', filters.location);
+  if (filters?.status) queryParams.append('status', filters.status);
 
-  return await apiCall(endpoint, { method: 'GET' });
+  const queryString = queryParams.toString();
+  const url = `/news${queryString ? `?${queryString}` : ''}`;
+
+  const { data, error } = await apiCall<{ news: NewsItem[] }>(url);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return { news: [] };
+  }
+
+  return data;
 }
 
 export async function submitNews(
@@ -175,14 +255,18 @@ export async function submitNews(
   },
   token: string
 ): Promise<{ news: NewsItem }> {
-  const data = await apiCall(
-    '/news',
-    {
-      method: 'POST',
-      body: JSON.stringify(newsData),
-    },
-    token
-  );
+  const { data, error } = await apiCall<{ news: NewsItem }>('/news', {
+    method: 'POST',
+    body: JSON.stringify(newsData),
+  }, token);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { news: data.news };
 }
@@ -191,7 +275,7 @@ export async function uploadFile(file: File, token: string): Promise<{ url: stri
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await fetch(`${API_BASE_URL}/upload`, {
+  const { data, error } = await apiCall<{ url: string; path: string }>('/upload', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -199,35 +283,45 @@ export async function uploadFile(file: File, token: string): Promise<{ url: stri
     body: formData,
   });
 
-  const data = await response.json();
+  if (error) {
+    throw new Error(error.message);
+  }
 
-  if (!response.ok) {
-    throw new Error(data.error || 'Upload failed');
+  if (!data) {
+    throw new Error('No data received from server');
   }
 
   return { url: data.url, path: data.path };
 }
 
 export async function approveNews(newsId: string, token: string): Promise<{ news: NewsItem }> {
-  const data = await apiCall(
-    `/news/${newsId}/approve`,
-    {
-      method: 'PATCH',
-    },
-    token
-  );
+  const { data, error } = await apiCall<{ news: NewsItem }>(`/news/${newsId}/approve`, {
+    method: 'PATCH',
+  }, token);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { news: data.news };
 }
 
 export async function rejectNews(newsId: string, token: string): Promise<{ news: NewsItem }> {
-  const data = await apiCall(
-    `/news/${newsId}/reject`,
-    {
-      method: 'PATCH',
-    },
-    token
-  );
+  const { data, error } = await apiCall<{ news: NewsItem }>(`/news/${newsId}/reject`, {
+    method: 'PATCH',
+  }, token);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('No data received from server');
+  }
 
   return { news: data.news };
 }
