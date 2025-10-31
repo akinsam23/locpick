@@ -1,0 +1,17 @@
+.DS_Store
+Thumbs.db
+.env
+.vercel
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.zip
+
+# Dependencies and build output
+node_modules/
+public/assets/
+public/public/
+dist/
+
+
