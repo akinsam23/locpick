@@ -1,14 +1,23 @@
 {
   "version": 2,
-  "functions": {
-    "api/**/*.php": {
-      "runtime": "vercel-php@0.6.0"
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      }
     }
-  },
+  ],
   "routes": [
-    { "src": "^/(make-server-abd19537/.*)$", "dest": "/api/index.php" },
-    { "src": "^/api/(.*)$", "dest": "/api/index.php" },
-    { "src": "^/(.*)$", "dest": "/public/$1" }
+    {
+      "src": "/assets/(.*)",
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
   ]
 }
 

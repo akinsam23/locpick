@@ -36,15 +36,15 @@ async function apiCall(
   options: RequestInit = {},
   token?: string
 ): Promise<any> {
-  const headers: HeadersInit = {
+  const headers: HeadersInit = new Headers({
     'Content-Type': 'application/json',
     ...options.headers,
-  };
+  });
 
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers.set('Authorization', `Bearer ${token}`);
   } else {
-    headers['Authorization'] = `Bearer ${publicAnonKey}`;
+    headers.set('Authorization', `Bearer ${publicAnonKey}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
