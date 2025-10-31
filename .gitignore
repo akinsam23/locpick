@@ -8,4 +8,10 @@ yarn-error.log*
 pnpm-debug.log*
 *.zip
 
+# Dependencies and build output
+node_modules/
+public/assets/
+public/public/
+dist/
+
 
